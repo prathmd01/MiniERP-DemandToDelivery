@@ -1,0 +1,106 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum RoleName {
+  ADMIN
+  SALES
+  PURCHASE
+  MANUFACTURING
+  INVENTORY_MANAGER
+  BUSINESS_OWNER
+}
+
+enum ProcurementStrategy {
+  MTO
+  MTS
+}
+
+enum ProcurementType {
+  BUY
+  MANUFACTURE
+}
+
+enum MovementType {
+  PURCHASE_IN
+  SALE_OUT
+  RESERVE
+  UNRESERVE
+  MANUFACTURING_CONSUME
+  MANUFACTURING_PRODUCE
+}
+
+enum ReferenceType {
+  PURCHASE_ORDER
+  SALES_ORDER
+  MANUFACTURING_ORDER
+  MANUAL_ADJUSTMENT
+  STOCK_RESERVATION
+}
+
+model Role {
+  id        Int      @id @default(autoincrement())
+  name      RoleName @unique
+  users     User[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  name      String
+  email     String   @unique
+  password  String
+  roleId    Int
+  role      Role     @relation(fields: [roleId], references: [id])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([roleId])
+}
+
+model Product {
+  id                  Int                 @id @default(autoincrement())
+  name                String
+  salesPrice          Decimal             @db.Decimal(12, 2)
+  costPrice           Decimal             @db.Decimal(12, 2)
+  procurementStrategy ProcurementStrategy @default(MTS)
+  procurementType     ProcurementType     @default(BUY)
+  inventory           Inventory?
+  stockLedgers        StockLedger[]
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+}
+
+model Inventory {
+  id           Int      @id @default(autoincrement())
+  productId    Int      @unique
+  product      Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  onHandQty    Decimal  @default(0) @db.Decimal(12, 4)
+  reservedQty  Decimal  @default(0) @db.Decimal(12, 4)
+  freeToUseQty Decimal  @default(0) @db.Decimal(12, 4)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([productId])
+}
+
+model StockLedger {
+  id            Int           @id @default(autoincrement())
+  productId     Int
+  product       Product       @relation(fields: [productId], references: [id], onDelete: Cascade)
+  movementType  MovementType
+  quantity      Decimal       @db.Decimal(12, 4)
+  referenceType ReferenceType
+  referenceId   String?
+  createdAt     DateTime      @default(now())
+
+  @@index([productId])
+  @@index([movementType])
+  @@index([createdAt])
+}
